@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPID Knowledge & Research Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap');
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Mono', monospace;
+  background: #edeee9;
+  color: #252820;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+header {
+  background: #fff;
+  border-bottom: 1px solid #ced4c8;
+  padding: 9px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+h1 {
+  font-family: 'Fraunces', serif;
+  font-weight: 300;
+  font-size: 15px;
+  color: #2d6e52;
+  white-space: nowrap;
+}
+.subtitle { font-size: 9px; color: #5a5e58; margin-top: 1px; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 11px;
+  flex: 1;
+  justify-content: center;
+}
+.li { display: flex; align-items: center; gap: 4px; font-size: 9.5px; color: #3a3e38; white-space: nowrap; }
+.ld { width: 9px; height: 9px; border-radius: 50%; border: 1.8px solid; flex-shrink: 0; }
+
+.btns { display: flex; gap: 5px; flex-shrink: 0; }
+button {
+  background: #eef0eb; border: 1px solid #ced4c8; color: #252820;
+  font-family: 'DM Mono', monospace; font-size: 9px;
+  padding: 4px 9px; cursor: pointer; border-radius: 2px;
+  transition: all 0.12s; white-space: nowrap;
+}
+button:hover { border-color: #2d6e52; color: #2d6e52; }
+button.on { background: #2d6e52; border-color: #2d6e52; color: #fff; }
+
+#cy { flex: 1; }
+
+/* TOOLTIP */
+#tt {
+  position: absolute;
+  background: #fff;
+  border: 1px solid #ced4c8;
+  border-radius: 3px;
+  padding: 12px 14px;
+  width: 300px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 200;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.09);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+#tt.show { opacity: 1; }
+#tt .tc { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.07em; color: #8a9288; margin-bottom: 3px; }
+#tt .tn { font-family: 'Fraunces', serif; font-size: 14px; font-weight: 300; margin-bottom: 7px; line-height: 1.3; }
+#tt .td { color: #252820; opacity: 0.87; }
+#tt .ts { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e8ebe4; font-size: 10px; line-height: 1.55; }
+#tt .tsl { font-size: 8px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; opacity: 0.7; }
+
+.filter-bar {
+  position: absolute; bottom: 11px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 3px; flex-wrap: wrap; justify-content: center;
+  background: #fff; border: 1px solid #ced4c8;
+  padding: 6px 9px; border-radius: 2px; z-index: 10; max-width: 94%;
+}
+.fb { font-size: 9.5px; padding: 3px 7px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>PPID — Knowledge &amp; Research Graph</h1>
+    <div class="subtitle">Hover nodes for detail · Click to highlight connections · Meyer, Hunyadi &amp; Ordonez-Mena 2021 · Proposed study agenda</div>
+  </div>
+  <div class="legend">
+    <div class="li"><div class="ld" style="background:#2d6e5228;border-color:#2d6e52"></div>Core</div>
+    <div class="li"><div class="ld" style="background:#7a4e1a28;border-color:#7a4e1a"></div>Mechanism</div>
+    <div class="li"><div class="ld" style="background:#9e2e2e28;border-color:#9e2e2e"></div>Assumption</div>
+    <div class="li"><div class="ld" style="background:#1e4f7a28;border-color:#1e4f7a"></div>Proven truth</div>
+    <div class="li"><div class="ld" style="background:#4a6e1a28;border-color:#4a6e1a"></div>Biomarker</div>
+    <div class="li"><div class="ld" style="background:#5a2e7a28;border-color:#5a2e7a"></div>Clinical sign</div>
+    <div class="li"><div class="ld" style="background:#7a1e4e28;border-color:#7a1e4e"></div>Bias type</div>
+    <div class="li"><div class="ld" style="background:#2e4e7a28;border-color:#2e4e7a"></div>Meta-analysis</div>
+    <div class="li"><div class="ld" style="background:#1a5a6e28;border-color:#1a5a6e"></div>Proposed study</div>
+  </div>
+  <div class="btns">
+    <button id="btn-fit">Fit view</button>
+    <button id="btn-layout">Re-layout</button>
+  </div>
+</header>
+
+<div id="cy"></div>
+<div id="tt"></div>
+
+<div class="filter-bar">
+  <span style="color:#8a9288;font-size:9px;padding:2px 2px;align-self:center">Filter:</span>
+  <button class="fb on" data-f="all">All</button>
+  <button class="fb" data-f="core">Core</button>
+  <button class="fb" data-f="mechanism">Mechanism</button>
+  <button class="fb" data-f="assumption">Assumptions</button>
+  <button class="fb" data-f="truth">Proven truths</button>
+  <button class="fb" data-f="test">Biomarkers</button>
+  <button class="fb" data-f="clinical">Clinical signs</button>
+  <button class="fb" data-f="bias">Bias types</button>
+  <button class="fb" data-f="metaanalysis">Meta-analysis</button>
+  <button class="fb" data-f="study">Proposed studies</button>
+</div>
+
+<script>
+const CC = {
+  core:'#2d6e52', mechanism:'#7a4e1a', assumption:'#9e2e2e',
+  truth:'#1e4f7a', test:'#4a6e1a', clinical:'#5a2e7a',
+  bias:'#7a1e4e', metaanalysis:'#2e4e7a', study:'#1a5a6e',
+};
+const CL = {
+  core:'Core concept', mechanism:'Mechanism', assumption:'Stripped assumption',
+  truth:'Proven truth', test:'Biomarker / test', clinical:'Clinical sign',
+  bias:'Bias type', metaanalysis:'Meta-analysis', study:'Proposed study',
+};
+
+const N = [
+  { id:'ppid', label:'PPID', sub:'Disease entity', cat:'core',
+    desc:'Pars Intermedia Pituitary Dysfunction — progressive neurodegenerative disease causing melanotroph hyperplasia/adenoma in the pituitary intermediate lobe.',
+    truth:'The histopathological lesion is real. The only defensible gold standard is post-mortem graded histopathology (Miller 2008 five-grade system). Disease exists on a continuous severity spectrum.' },
+
+  { id:'da_suppress', label:'DA suppression', sub:'Mechanism', cat:'mechanism',
+    desc:'Periventricular hypothalamic dopaminergic neurons tonically inhibit pars intermedia melanotrophs via D2 receptors. Loss of this inhibition is the primary pathophysiological event.',
+    truth:'Eight-fold reduction in dopamine and metabolites in PI of affected horses vs age-matched controls. Six-fold reduction in tyrosine hydroxylase-positive nerve terminals (McFarlane 2005).' },
+
+  { id:'oxidative', label:'Oxidative stress', sub:'Mechanism', cat:'mechanism',
+    desc:'Age-related oxidative stress damages hypothalamic dopaminergic neurons. 3-nitrotyrosine (3-NT) accumulation documented in periventricular nerve terminals of PPID horses.',
+    truth:'3-NT staining >2-fold greater in PPID vs aged controls. Initiating cause of the oxidative insult itself remains unknown — a critical open question.' },
+
+  { id:'alpha_syn', label:'α-synuclein', sub:'Mechanism', cat:'mechanism',
+    desc:'Misfolded α-synuclein accumulates in pars intermedia nerve terminals of PPID horses, analogous to Parkinson\'s disease. Equine α-syn residues 62–87 have highest aggregation propensity (Sci Reports 2021).',
+    truth:'α-syn expression correlated with 3-NT accumulation (r=0.44–0.50). Peroxynitrite-modified α-syn confirmed. No Lewy body formation — an important difference from PD.' },
+
+  { id:'pomc', label:'POMC overproduction', sub:'Mechanism', cat:'mechanism',
+    desc:'Loss of dopamine suppression triggers overproduction of all POMC-derived peptides: ACTH, α-MSH, β-endorphin, CLIP.',
+    truth:'The PI\'s primary product is α-MSH, not ACTH. Pars distalis produces most ACTH under glucocorticoid negative feedback. PI melanotrophs are under dopamine inhibitory control exclusively.' },
+
+  { id:'melanotroph', label:'Melanotroph histopath', sub:'Gold standard', cat:'truth',
+    desc:'Melanotroph hyperplasia → microadenoma → macroadenoma is the histological continuum. Miller (2008) five-grade system. The only validated reference standard for diagnosis.',
+    truth:'PI area and ACTH response correlate with histologic grade. Grade ≥3 (diffuse adenomatous hyperplasia) is the functionally significant threshold. Published: Miller MA et al. Vet Pathol 2008;45:26–38.' },
+
+  { id:'bayesian', label:'Bayesian framework', sub:'Rebuilt model', cat:'truth',
+    desc:'First-principles rebuilt model: PPID diagnosis is a Bayesian pre-test/post-test probability exercise on a continuous disease state, using a noisy biomarker with uncertain operating characteristics against histopathology.',
+    truth:'The correct clinical question: "What is the probability of clinically significant PI dysfunction, and does that probability — combined with the benefit:harm ratio of lifelong pergolide — justify initiating treatment?" BEVA 2024 endorses this framework.' },
+
+  { id:'acth', label:'Plasma ACTH', sub:'Primary biomarker', cat:'test',
+    desc:'Primary diagnostic biomarker. Practical, widely available. Sensitivity real in overt disease; specificity against histopathology substantially lower than clinical studies suggest.',
+    truth:'Against histopathology (Rendle 2014): sensitivity 69.4%, specificity 80.9%, AUC 0.72. Against clinical reference standard: ~88–93% — inflated by incorporation bias. Pre-analytical variation can shift results 15–30%.' },
+
+  { id:'alpha_msh', label:'α-MSH', sub:'Biomarker', cat:'test',
+    desc:'The PI\'s primary secretory product — mechanistically more direct than ACTH as a PI-specific marker. Pre-analytical challenges (rapid degradation) limit adoption.',
+    truth:'More directly reflects PI function than ACTH. Not yet established as diagnostically superior to ACTH in controlled comparisons.' },
+
+  { id:'trh_stim', label:'TRH stimulation', sub:'Dynamic test', cat:'test',
+    desc:'TRH (1mg IV) stimulates PI ACTH/α-MSH release. ACTH measured at 10 and 30 minutes. Superior sensitivity over basal ACTH for early/equivocal cases.',
+    truth:'Post-TRH 30-min ACTH: accuracy 92–98% autumn, 90–94% non-autumn (BEVA 2024). Still referenced against clinical classification — incorporation bias applies here too.' },
+
+  { id:'autumn_rise', label:'Autumn rise', sub:'Physiological confounder', cat:'test',
+    desc:'All horses show a photoperiod-driven ACTH rise (Aug–Nov northern hemisphere), mediated by melatonin. Occurs in both normal and PPID horses.',
+    truth:'Donaldson (2005) established the universal seasonal rise. Copas & Durham (2012): only published validated monthly reference intervals. Durham (2021): weekly thresholds from 75,892 horses via mixture modelling.' },
+
+  { id:'variability', label:'Within-horse CV', sub:'Pre-analytical gap', cat:'test',
+    desc:'The true within-horse biological CV across days, within seasons, is poorly characterised. Analytical CV from freeze-thaw documented (~15–30%); biological CV is not.',
+    truth:'Critical evidence gap. The reference change value — the minimum ACTH change exceeding noise at 95% confidence — has never been calculated for equine ACTH. Without it, serial monitoring is interpretively incoherent.' },
+
+  { id:'binary_dx', label:'Binary diagnosis', sub:'Assumption', cat:'assumption',
+    stripped:'PPID is a binary state — a horse either has it or does not.',
+    desc:'Clinical tradition frames PPID as present or absent, making "does this horse have PPID?" the default clinical question.',
+    truth:'PPID is a continuous neurodegenerative process. The grade 2–3 transition zone is a biological reality, not a diagnostic failure. Forcing binary classification creates the unresolvable "gray zone."' },
+
+  { id:'test_disease', label:'Test = Disease', sub:'Assumption', cat:'assumption',
+    stripped:'Positive ACTH above threshold equals PPID. Test result and disease are the same thing.',
+    desc:'A positive ACTH has become operationally synonymous with a PPID diagnosis, making the diagnosis unfalsifiable.',
+    truth:'No gold standard histopathology routinely validates the test in living horses. ACTH elevation has multiple causes. This conflation is the root mechanism of incorporation bias in the published literature.' },
+
+  { id:'seasonal_adj', label:'Seasonal adj. validated', sub:'Assumption', cat:'assumption',
+    stripped:'Published autumn thresholds correctly correct for photoperiod variation and generalise across labs and breeds.',
+    desc:'Seasonal adjustment thresholds treated as validated and generalizable across platforms, assay types, breeds, and geographies.',
+    truth:'Adjustment values are laboratory-specific (Immulite vs RIA not interchangeable). No cross-platform validation. Breed effects further complicate universal thresholds (BEVA 2024).' },
+
+  { id:'tx_confirms', label:'Treatment confirms dx', sub:'Assumption', cat:'assumption',
+    stripped:'Clinical response to pergolide confirms the PPID diagnosis retrospectively.',
+    desc:'Improvement on pergolide used as retrospective diagnostic confirmation — "the horse got better, therefore it had PPID."',
+    truth:'Pergolide is a D2 agonist with direct pharmacodynamic action on melanotrophs regardless of disease presence. A horse with stress-elevated ACTH will respond to pergolide.' },
+
+  { id:'hypertrichosis', label:'Hypertrichosis', sub:'Clinical sign — most specific', cat:'clinical',
+    desc:'Failure to shed the long, curly coat. Most specific clinical sign — direct mechanistic link via α-MSH effects on melanocyte function and hair follicle cycling.',
+    truth:'Only sign with a clear mechanistic pathway from PI dysfunction. BEVA 2024: provides high index of clinical suspicion and raises pre-test probability substantially.' },
+
+  { id:'pupd', label:'PU/PD', sub:'Clinical sign — non-specific', cat:'clinical',
+    desc:'Polyuria/polydipsia — common in PPID but shared with EMS, renal disease, hepatic disease.',
+    truth:'Raises pre-test probability modestly. Cannot anchor a diagnosis independently. Mechanistic link to PPID is indirect.' },
+
+  { id:'laminitis', label:'Laminitis', sub:'Clinical sign — non-specific', cat:'clinical',
+    desc:'Recurrent laminitis plausibly linked to PPID via insulin dysregulation, but EMS carries much higher laminitis risk than PPID alone.',
+    truth:'ACTH is NOT an independent predictor of laminitis risk (BEVA 2024). Laminitis risk is mediated through concurrent insulin dysregulation, not ACTH directly.' },
+
+  { id:'muscle_wasting', label:'Muscle wasting', sub:'Clinical sign — non-specific', cat:'clinical',
+    desc:'Epaxial muscle atrophy and topline loss. Common in PPID but also universal in aged horses and many catabolic states.',
+    truth:'Non-specific. High base rate in the target population (aged horses) independent of PPID. Must be interpreted against age-appropriate baseline expectations.' },
+
+  { id:'incorporation', label:'Incorporation bias', sub:'Reference standard bias', cat:'bias',
+    desc:'When the index test (ACTH) participates in constructing the reference standard (clinical PPID classification), sensitivity and specificity estimates are artificially inflated.',
+    truth:'Meyer, Hunyadi & Ordonez-Mena (2021) demonstrated that studies using clinical reference standards yielded materially higher apparent accuracy than those using histopathology. The only unbiased reference standard is post-mortem histopathology.' },
+
+  { id:'collider_bias', label:'Collider bias', sub:"Berkson's bias", cat:'bias',
+    desc:'Conditioning on both clinical signs AND elevated ACTH (a common effect of both) opens a spurious association between them, inflating apparent diagnostic performance in case-enriched samples.',
+    truth:'Distinct from incorporation bias: operates through sample selection rather than reference standard construction. Case-enriched samples show spuriously high sensitivity estimates.' },
+
+  { id:'spectrum_bias', label:'Spectrum bias', sub:'Disease severity sampling', cat:'bias',
+    desc:'Diagnostic accuracy varies with disease severity spectrum in the sample. Studies enriching for advanced disease show better ACTH accuracy than those including early/mild disease.',
+    truth:'Zero false positives in Coutiel (1996) and Beech (2007) — identified by Meyer et al. (2021) as signal of spectrum bias. Zero false positives is a property of the sample, not the test.' },
+
+  { id:'shape_constraint', label:'Shape constraint', sub:'Meta-analytic limitation', cat:'bias',
+    desc:'In Meyer et al. (2021), the HSROC shape parameter was constrained equal across reference standard subgroups to achieve model convergence with only 11 studies.',
+    truth:'Assumes symmetric SROC curves across different disease definitions. Clinical-reference and histopathology-reference studies likely operate in different ROC space regions, not just different points on the same curve.' },
+
+  { id:'meta2021', label:'Meyer et al. 2021', sub:'EVJ systematic review & meta-analysis', cat:'metaanalysis',
+    desc:'Systematic review and meta-analysis of ACTH diagnostic accuracy for PPID. Oxford MSc dissertation (Distinction). Bivariate/HSROC model. 11 eligible studies. Meta-regression on 5 covariates.',
+    truth:'Key findings: reference standard type is the dominant moderator of apparent accuracy. Histopathology-referenced studies yield materially lower accuracy. Small n limits multi-covariate power. Literature cannot support stable SROC for the histopathology subgroup — only Rendle (2014) provides that data point.' },
+
+  { id:'rendle_anchor', label:'Rendle 2014', sub:'Histopathology anchor study', cat:'metaanalysis',
+    desc:'The single study using histopathology as reference standard in Meyer et al. (2021). Sensitivity 69.4%, specificity 80.9%, AUC 0.72 for single ACTH measurement against histologic diagnosis.',
+    truth:'A meta-analytic subgroup of n=1 is not a subgroup — it is a single study with disproportionate weight. The gap between AUC 0.72 and 0.90+ from clinical studies is the quantified signature of incorporation bias. Directly motivates Study 1.' },
+
+  { id:'sroc_gap', label:'SROC accuracy gap', sub:'Literature finding', cat:'metaanalysis',
+    desc:'Quantified discrepancy: pooled ACTH accuracy against clinical reference (~88–92%) vs histopathology (~AUC 0.72 from Rendle 2014). The empirical signature of incorporation bias at the literature level.',
+    truth:'Provides a directional estimate of inflation magnitude. Study 1 would produce the definitive quantified estimate. Meyer et al. (2021) provides the prior; the prospective histopathology cohort provides the Bayesian update.' },
+
+  { id:'study1', label:'Study 1', sub:'Reference standard cohort', cat:'study',
+    desc:'THE ANCHOR STUDY. Prospective cross-sectional DTA study using histopathology as the sole reference standard. Horses scheduled for humane euthanasia for non-PPID reasons. Biomarkers collected within 48h pre-euthanasia; histologic grading performed blind.',
+    priority:'CRITICAL — unlocks all downstream studies',
+    design:'N=160–200, multi-site consortium. Basal ACTH, TRH-stimulated ACTH (10 & 30min), α-MSH, β-endorphin. ROC curves against grade ≥3. Bayesian updating curves across prior probability range (3%, 24%, 64%).',
+    gap:'Provides first externally valid operating characteristics for any PPID biomarker. Determines whether 88–92% figures are real or incorporation bias artifact. Completes the second half of Meyer et al. (2021).' },
+
+  { id:'study2', label:'Study 2', sub:'Biological variability', cat:'study',
+    desc:'Within-horse biological CV study. Serial sampling at weeks 0,1,2,4,8 then monthly for 12 months in 3 groups: young controls, aged healthy controls, confirmed PPID.',
+    priority:'HIGH — needed to interpret all serial measurements',
+    design:'N=90 (30/group). Variance decomposition. Mixed-effects AR(1) models. Reference change value: RCV = 2.77 × √(CVb² + CVa²) × mean ACTH.',
+    gap:'The reference change value for equine ACTH does not exist in the literature. Without it, serial monitoring is interpretively incoherent.' },
+
+  { id:'study3', label:'Study 3', sub:'Breed stratification', cat:'study',
+    desc:'Large-scale cross-sectional breed and covariate study. Leverage existing biobanks (Liphook, Cornell, OSU) with recorded breed, age, sex, BCS, season, assay platform.',
+    priority:'HIGH — needed for population-specific thresholds',
+    design:'N≥5,000, ≥20 breeds at ≥100 individuals each. Mixed-effects quantile regression. Finite mixture modelling.',
+    gap:'Breed effect on ACTH acknowledged (BEVA 2024) but not characterised with sufficient resolution to support breed-specific reference intervals.' },
+
+  { id:'study4', label:'Study 4', sub:'Natural history cohort', cat:'study',
+    desc:'Prospective inception cohort for equivocal-range horses (ACTH 15–50 pg/mL, no overt clinical signs, age ≥12). Annual reassessment over 5-year minimum follow-up.',
+    priority:'HIGH — needed to counsel owners on early treatment',
+    design:'Joint longitudinal-survival model (JM package in R). Primary endpoint: overt PPID. Elective necropsy subset feeds back into Study 1.',
+    gap:'The gray zone natural history is completely unknown. Does an equivocal horse at age 13 progress, plateau, or fluctuate over 5 years?' },
+
+  { id:'study5', label:'Study 5', sub:'Causal efficacy RCT', cat:'study',
+    desc:'RCT of pergolide vs placebo in early PPID (grade 2–3 equivalent, pre-hypertrichosis). Tests whether pergolide is disease-modifying or merely symptom-suppressing.',
+    priority:'DEPENDS ON Studies 1–4',
+    design:'MMRM for primary biomarker outcome (rate of change in TRH-stimulated ACTH over 24 months). Pre-specified welfare stopping rule. Ordinal logistic for histologic grade in necropsy subsample.',
+    gap:'Does pergolide alter the rate of dopaminergic neurodegeneration? Every published trial uses biomarker response as outcome — cannot distinguish disease modification from symptom suppression.' },
+];
+
+const E = [
+  {s:'ppid',t:'melanotroph',l:'defined by'},{s:'ppid',t:'da_suppress',l:'mechanism'},
+  {s:'ppid',t:'acth',l:'tested via'},{s:'ppid',t:'bayesian',l:'rebuilt as'},
+  {s:'ppid',t:'binary_dx',l:'assumed binary'},
+  {s:'da_suppress',t:'oxidative',l:'disrupted by'},{s:'oxidative',t:'alpha_syn',l:'promotes'},
+  {s:'alpha_syn',t:'da_suppress',l:'degrades'},{s:'da_suppress',t:'pomc',l:'loss → excess'},
+  {s:'pomc',t:'acth',l:'produces'},{s:'pomc',t:'alpha_msh',l:'produces'},
+  {s:'alpha_msh',t:'hypertrichosis',l:'α-MSH →'},
+  {s:'acth',t:'autumn_rise',l:'confounded by'},{s:'acth',t:'variability',l:'unknown CV'},
+  {s:'acth',t:'seasonal_adj',l:'adj. assumption'},{s:'acth',t:'test_disease',l:'conflated with'},
+  {s:'trh_stim',t:'acth',l:'amplifies'},
+  {s:'test_disease',t:'incorporation',l:'causes'},
+  {s:'binary_dx',t:'spectrum_bias',l:'encourages'},
+  {s:'tx_confirms',t:'incorporation',l:'form of'},
+  {s:'incorporation',t:'sroc_gap',l:'explains'},
+  {s:'spectrum_bias',t:'sroc_gap',l:'contributes'},{s:'collider_bias',t:'sroc_gap',l:'contributes'},
+  {s:'shape_constraint',t:'sroc_gap',l:'limits'},
+  {s:'meta2021',t:'sroc_gap',l:'quantified'},{s:'meta2021',t:'incorporation',l:'demonstrated'},
+  {s:'meta2021',t:'spectrum_bias',l:'identified'},{s:'meta2021',t:'shape_constraint',l:'required'},
+  {s:'rendle_anchor',t:'meta2021',l:'anchors'},{s:'melanotroph',t:'rendle_anchor',l:'ref. standard in'},
+  {s:'sroc_gap',t:'study1',l:'motivates'},{s:'meta2021',t:'study1',l:'first half of'},
+  {s:'hypertrichosis',t:'bayesian',l:'raises prior'},
+  {s:'laminitis',t:'acth',l:'not predicted by'},
+  {s:'study1',t:'melanotroph',l:'uses as ref std'},{s:'study1',t:'bayesian',l:'validates'},
+  {s:'study2',t:'variability',l:'characterises'},{s:'study2',t:'study4',l:'enables'},
+  {s:'study3',t:'seasonal_adj',l:'refines'},{s:'study3',t:'study4',l:'improves priors'},
+  {s:'study4',t:'binary_dx',l:'challenges'},{s:'study4',t:'study5',l:'equipoise for'},
+  {s:'study5',t:'tx_confirms',l:'tests'},{s:'study5',t:'bayesian',l:'informs'},
+  {s:'study1',t:'study5',l:'outcome measure'},
+  {s:'incorporation',t:'bayesian',l:'motivates'},{s:'collider_bias',t:'bayesian',l:'motivates'},
+];
+
+// Build elements
+const elements = [
+  ...N.map(n => ({ data: { id:n.id, label:n.label, sub:n.sub||'', cat:n.cat,
+    _desc:n.desc||'', _truth:n.truth||'', _stripped:n.stripped||'',
+    _priority:n.priority||'', _design:n.design||'', _gap:n.gap||'' } })),
+  ...E.map((e,i) => ({ data: { id:'e'+i, source:e.s, target:e.t, label:e.l } }))
+];
+
+cytoscape.use(cytoscapeDagre);
+
+const cy = cytoscape({
+  container: document.getElementById('cy'),
+  elements,
+  style: [
+    { selector:'node', style: {
+        'width': 128, 'height': 48,
+        'shape': 'round-rectangle',
+        'background-color': ele => CC[ele.data('cat')] + '28',
+        'border-color': ele => CC[ele.data('cat')],
+        'border-width': 2.2,
+        'label': ele => ele.data('label') + (ele.data('sub') ? '\n' + ele.data('sub') : ''),
+        'text-valign': 'center', 'text-halign': 'center',
+        'font-family': 'DM Mono, monospace',
+        'font-size': 10.5, 'font-weight': 500,
+        'color': '#111410',
+        'text-wrap': 'wrap', 'text-max-width': 120,
+        'line-height': 1.4,
+        'cursor': 'pointer',
+    }},
+    { selector:'edge', style: {
+        'width': 1.1,
+        'line-color': '#7a8a74',
+        'target-arrow-color': '#7a8a74',
+        'target-arrow-shape': 'triangle',
+        'curve-style': 'bezier',
+        'label': 'data(label)',
+        'font-family': 'DM Mono, monospace',
+        'font-size': 8.5, 'font-weight': 500,
+        'color': '#4a5548',
+        'text-rotation': 'autorotate',
+        'text-margin-y': -5,
+        'opacity': 0.85,
+    }},
+    { selector:'node.faded', style:{ 'opacity': 0.12 } },
+    { selector:'edge.faded', style:{ 'opacity': 0.05 } },
+    { selector:'node.hi', style:{
+        'border-width': 3.2,
+        'background-color': ele => CC[ele.data('cat')] + '50',
+    }},
+    { selector:'edge.hi', style:{
+        'width': 2.2, 'opacity': 1,
+        'line-color': '#505a4e',
+        'target-arrow-color': '#505a4e',
+    }},
+  ],
+  layout: {
+    name: 'dagre',
+    rankDir: 'LR',
+    nodeSep: 52,
+    rankSep: 130,
+    edgeSep: 12,
+    padding: 40,
+    animate: false,
+    ranker: 'network-simplex',
+  },
+  userZoomingEnabled: true,
+  userPanningEnabled: true,
+  boxSelectionEnabled: false,
+  minZoom: 0.15,
+  maxZoom: 4,
+});
+
+// ── TOOLTIP ──────────────────────────────────────────────────────────────────
+const tt = document.getElementById('tt');
+let ttTimeout;
+
+cy.on('mouseover', 'node', function(e) {
+  clearTimeout(ttTimeout);
+  const d = e.target.data();
+  const col = CC[d.cat] || '#555';
+  let h = `<div class="tc" style="color:${col}">${CL[d.cat]||d.cat}</div>`;
+  h += `<div class="tn" style="color:${col}">${d.label}`;
+  if (d.sub) h += `<span style="font-family:'DM Mono',monospace;font-size:10px;font-weight:400;opacity:0.7"> — ${d.sub}</span>`;
+  h += `</div>`;
+  h += `<div class="td">${d._desc}</div>`;
+  if (d._stripped) h += `<div class="ts"><div class="tsl" style="color:#9e2e2e">Stripped assumption</div>${d._stripped}</div>`;
+  if (d._truth)    h += `<div class="ts"><div class="tsl" style="color:#1e4f7a">What remains / evidence</div>${d._truth}</div>`;
+  if (d._priority) h += `<div class="ts"><div class="tsl" style="color:#1a5a6e">Priority</div>${d._priority}</div>`;
+  if (d._design)   h += `<div class="ts"><div class="tsl" style="color:#1a5a6e">Design</div>${d._design}</div>`;
+  if (d._gap)      h += `<div class="ts"><div class="tsl" style="color:#7a1e4e">Knowledge gap addressed</div>${d._gap}</div>`;
+  tt.innerHTML = h;
+  tt.classList.add('show');
+});
+
+cy.on('mousemove', 'node', function(e) {
+  const raw = e.originalEvent;
+  const ctr = document.getElementById('cy').getBoundingClientRect();
+  const x = raw.clientX - ctr.left + 16;
+  const y = raw.clientY - ctr.top + 16;
+  const tw = 300, th = tt.offsetHeight;
+  const cw = ctr.width, ch = ctr.height;
+  tt.style.left = (x + tw > cw - 8 ? x - tw - 32 : x) + 'px';
+  tt.style.top  = (y + th > ch - 8 ? y - th - 16 : y) + 'px';
+});
+
+cy.on('mouseout', 'node', function() {
+  ttTimeout = setTimeout(() => tt.classList.remove('show'), 120);
+});
+
+// ── CLICK HIGHLIGHT ───────────────────────────────────────────────────────────
+let sel = null;
+cy.on('tap', 'node', function(e) {
+  const id = e.target.id();
+  if (sel === id) { sel = null; clearHL(); return; }
+  sel = id;
+  const conn = new Set([id]);
+  cy.edges().forEach(ed => {
+    if (ed.source().id()===id || ed.target().id()===id) {
+      conn.add(ed.source().id()); conn.add(ed.target().id());
+    }
+  });
+  cy.nodes().forEach(n => { n.toggleClass('faded', !conn.has(n.id())); n.removeClass('hi'); });
+  cy.edges().forEach(ed => {
+    const hit = ed.source().id()===id || ed.target().id()===id;
+    ed.toggleClass('faded', !hit); ed.toggleClass('hi', hit);
+  });
+  e.target.addClass('hi').removeClass('faded');
+});
+
+cy.on('tap', function(e) {
+  if (e.target === cy) { sel = null; clearHL(); }
+});
+
+function clearHL() {
+  cy.nodes().removeClass('faded hi');
+  cy.edges().removeClass('faded hi');
+}
+
+// ── FILTER ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.fb').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.fb').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    sel = null; clearHL();
+    const f = btn.dataset.f;
+    if (f === 'all') { cy.nodes().style('opacity',1); cy.edges().style('opacity',''); return; }
+    cy.nodes().forEach(n => n.style('opacity', n.data('cat')===f ? 1 : 0.08));
+    cy.edges().forEach(ed => {
+      const vis = ed.source().data('cat')===f || ed.target().data('cat')===f;
+      ed.style('opacity', vis ? 0.65 : 0.04);
+    });
+  });
+});
+
+// ── CONTROLS ──────────────────────────────────────────────────────────────────
+document.getElementById('btn-fit').addEventListener('click', () => cy.fit(undefined, 40));
+document.getElementById('btn-layout').addEventListener('click', () => {
+  cy.layout({
+    name:'dagre', rankDir:'LR', nodeSep:52, rankSep:130,
+    edgeSep:12, padding:40, animate:true, animationDuration:500,
+    ranker:'network-simplex',
+  }).run();
+});
+</script>
+</body>
+</html>
